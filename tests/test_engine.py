@@ -132,3 +132,25 @@ def test_api(client):
     assert r.status_code == 200
     assert client.get("/api/value").json["total"] > 0
     assert len(client.get("/api/history").json["values"]) == 5
+
+
+def test_strategy_gain_loss(market):
+    p = build_portfolio(20000, ["ethical", "growth"], 70, market)
+    value = current_value(p, market)
+    by_key = {s["key"]: s for s in value["strategies"]}
+    assert set(by_key) == {"ethical", "growth"}
+    assert by_key["ethical"]["invested"] == pytest.approx(14000, abs=1)
+    assert by_key["growth"]["invested"] == pytest.approx(6000, abs=1)
+    # Strategy gains add up to the portfolio gain (cash does not change).
+    assert sum(s["change"] for s in value["strategies"]) == pytest.approx(value["change"], abs=0.05)
+
+
+def test_strategy_gain_loss_moves_with_prices(market):
+    from portfolio.engine import strategy_breakdown
+
+    p = build_portfolio(10000, ["index", "value"], 50, market)
+    prices = {h["symbol"]: h["price"] for h in p["holdings"]}
+    prices["VTI"] *= 1.10  # only an Index holding goes up
+    rows = {s["key"]: s for s in strategy_breakdown(p, prices)}
+    assert rows["index"]["change"] > 0
+    assert rows["value"]["change"] == pytest.approx(0, abs=0.01)

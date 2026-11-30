@@ -94,10 +94,13 @@ def build_portfolio(amount, strategy_keys, split, market):
                     "type": holding["type"],
                     "strategies": [],
                     "target": 0.0,
+                    "by_strategy": {},
                 },
             )
+            dollars = strategy_amount * holding["weight"]
             item["strategies"].append(strategy["name"])
-            item["target"] += strategy_amount * holding["weight"]
+            item["target"] += dollars
+            item["by_strategy"][key] = dollars
 
     prices = market.live_prices(list(plan))
 
@@ -112,6 +115,7 @@ def build_portfolio(amount, strategy_keys, split, market):
             {
                 **item,
                 "target": round(item["target"], 2),
+                "by_strategy": {k: round(v, 2) for k, v in item["by_strategy"].items()},
                 "price": round(price, 4),
                 "shares": shares,
                 "cost": cost,
@@ -162,11 +166,54 @@ def current_value(portfolio, market):
     return {
         "time": now_utc().isoformat(timespec="seconds"),
         "holdings": rows,
+        "strategies": strategy_breakdown(portfolio, prices),
         "total": total,
         "change": round(total - portfolio["amount"], 2),
         "change_percent": round((total - portfolio["amount"]) / portfolio["amount"] * 100, 2),
         "source": market.source,
     }
+
+
+def _strategy_shares(portfolio, holding):
+    """Return {strategy_key: fraction} for the part of a holding that each strategy owns."""
+    split = holding.get("by_strategy")
+    if not split:
+        # Portfolios made before this field existed: split by strategy name.
+        keys = [s["key"] for s in portfolio["strategies"] if s["name"] in holding["strategies"]]
+        return {k: 1 / len(keys) for k in keys} if keys else {}
+    total = sum(split.values())
+    return {k: v / total for k, v in split.items()} if total else {}
+
+
+def strategy_breakdown(portfolio, prices):
+    """Return the cost, live value and gain or loss of each selected strategy.
+
+    A holding that is in two strategies is shared by the dollars that each
+    strategy put into it. Cash that was not used is not part of any strategy.
+    """
+    sums = {s["key"]: {"invested": 0.0, "value": 0.0} for s in portfolio["strategies"]}
+    for h in portfolio["holdings"]:
+        value = h["shares"] * prices[h["symbol"]]
+        for key, share in _strategy_shares(portfolio, h).items():
+            if key in sums:
+                sums[key]["invested"] += h["cost"] * share
+                sums[key]["value"] += value * share
+    result = []
+    for s in portfolio["strategies"]:
+        invested = sums[s["key"]]["invested"]
+        value = sums[s["key"]]["value"]
+        change = value - invested
+        result.append(
+            {
+                "key": s["key"],
+                "name": s["name"],
+                "invested": round(invested, 2),
+                "value": round(value, 2),
+                "change": round(change, 2),
+                "change_percent": round(change / invested * 100, 2) if invested else 0.0,
+            }
+        )
+    return result
 
 
 def weekly_history(portfolio, market, days=HISTORY_DAYS):

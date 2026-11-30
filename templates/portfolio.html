@@ -48,6 +48,11 @@
       <div class="strategy-sum">
         <strong>{{ s.name }}</strong>
         <div class="mono">{{ s.percent }}% · ${{ '{:,.2f}'.format(s.amount) }}</div>
+        {% set sv = value.strategies[loop.index0] %}
+        <div class="strategy-pl" data-key="{{ s.key }}">
+          <span>Live value <b class="mono sv">${{ '{:,.2f}'.format(sv.value) }}</b></span>
+          <span class="mono sc {{ 'up' if sv.change >= 0 else 'down' }}">{{ '+' if sv.change >= 0 else '−' }}${{ '{:,.2f}'.format(sv.change|abs) }} ({{ '{:+.2f}'.format(sv.change_percent) }}%)</span>
+        </div>
         <p>{{ s.description }}</p>
       </div>
       {% endfor %}
@@ -59,6 +64,29 @@
       <section class="panel pad trend">
         <h2>Weekly trend (last 5 trading days)</h2>
         <div class="chart-box"><canvas id="trend" aria-label="Weekly trend chart" role="img"></canvas></div>
+        <details class="history-drop">
+          <summary>Show daily values</summary>
+          <div class="table-scroll">
+            <table id="history-table">
+              <thead><tr><th>Trading day</th><th class="r">Value at market close</th><th class="r">Daily change</th></tr></thead>
+              <tbody>
+                {% for d in history.dates %}
+                {% set v = history["values"][loop.index0] %}
+                <tr>
+                  <td>{{ d }}</td>
+                  <td class="r">${{ '{:,.2f}'.format(v) }}</td>
+                  <td class="r">
+                    {% if loop.index0 > 0 %}
+                      {% set diff = v - history["values"][loop.index0 - 1] %}
+                      <span class="{{ 'up' if diff >= 0 else 'down' }}">{{ '{:+,.2f}'.format(diff) }}</span>
+                    {% else %}—{% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
       </section>
       <section class="panel pad alloc">
         <h2>How the money is divided</h2>
@@ -103,28 +131,6 @@
       </div>
     </section>
 
-    <section class="panel clip">
-      <div class="table-scroll">
-        <table id="history-table">
-          <thead><tr><th>Date (close)</th><th class="r">Portfolio value</th><th class="r">Daily change</th></tr></thead>
-          <tbody>
-            {% for d in history.dates %}
-            {% set v = history["values"][loop.index0] %}
-            <tr>
-              <td>{{ d }}</td>
-              <td class="r">${{ '{:,.2f}'.format(v) }}</td>
-              <td class="r">
-                {% if loop.index0 > 0 %}
-                  {% set diff = v - history["values"][loop.index0 - 1] %}
-                  <span class="{{ 'up' if diff >= 0 else 'down' }}">{{ '{:+,.2f}'.format(diff) }}</span>
-                {% else %}—{% endif %}
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
   </div>
 
 </div>
@@ -219,6 +225,14 @@
         const c = row.querySelector('.live-change');
         c.textContent = (h.change >= 0 ? '+' : '') + h.change.toFixed(2);
         c.className = 'r live-change ' + (h.change >= 0 ? 'up' : 'down');
+      });
+      (v.strategies || []).forEach(st => {
+        const box = document.querySelector(`.strategy-pl[data-key="${st.key}"]`);
+        if (!box) return;
+        box.querySelector('.sv').textContent = money(st.value);
+        const sc = box.querySelector('.sc');
+        sc.textContent = `${signed(st.change)} (${st.change_percent >= 0 ? '+' : ''}${st.change_percent.toFixed(2)}%)`;
+        sc.className = 'mono sc ' + (st.change >= 0 ? 'up' : 'down');
       });
       showTime(v.time);
       dot.className = 'dot';
