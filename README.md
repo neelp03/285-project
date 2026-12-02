@@ -27,8 +27,6 @@ Open <http://127.0.0.1:8000> in a web browser.
 - To use the application without the internet, type `PORTFOLIO_OFFLINE=1 python app.py`. This mode uses fixed sample prices.
 
 
-The tests dont need the internet.
-
 ## zip for export
 
 ```bash
@@ -309,7 +307,7 @@ git archive --format=zip -o ../cmpe285-project.zip --prefix=cmpe285-project/ HEA
 
 ---
 
-## 6. Known Limits
+## Known Limits
 
 - Yahoo Finance is not an official API. Sometimes the service is slow or does not answer. If this occurs, the page shows the message "Market data is not available now". Wait a short time and try again. Or use the offline mode.
 - The engine does not include trade fees or taxes.
