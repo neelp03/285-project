@@ -26,11 +26,6 @@ Open <http://127.0.0.1:8000> in a web browser.
 - To use a different port, type `PORT=8080 python app.py`.
 - To use the application without the internet, type `PORTFOLIO_OFFLINE=1 python app.py`. This mode uses fixed sample prices.
 
-## Run the tests
-
-```bash
-python -m pytest -q
-```
 
 The tests dont need the internet.
 
