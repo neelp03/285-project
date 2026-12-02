@@ -40,7 +40,7 @@ The tests dont need the internet.
 git archive --format=zip -o ../cmpe285-project.zip --prefix=cmpe285-project/ HEAD
 ```
 
-Test Cases
+## Test Cases
 
 ### General instructions
 
